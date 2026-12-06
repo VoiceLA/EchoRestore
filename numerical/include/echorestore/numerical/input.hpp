@@ -12,9 +12,9 @@ namespace echorestore::numerical {
 // Does not modify files or perform interpolation.
 // Throws std::runtime_error for invalid data or I/O errors, with path context.
 // Allocation failures propagate normally.
-[[nodiscard]] RecoveryInput load_recovery_input(
-    const std::filesystem::path &wav_path,
-    const std::filesystem::path &report_path);
+[[nodiscard]] RecoveryInput
+load_recovery_input(const std::filesystem::path &wav_path,
+                    const std::filesystem::path &report_path);
 
 } // namespace echorestore::numerical
 

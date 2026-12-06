@@ -77,7 +77,8 @@ void apply_report(RecoveryInput &input, const json::value &value) {
   if (unsigned_field(report, "sample_rate") != input.damaged_pcm.sample_rate ||
       unsigned_field(report, "channels") != input.damaged_pcm.channels ||
       string_field(report, "format") != "PCM_S16LE")
-    throw std::runtime_error("Report audio format does not match supported WAV");
+    throw std::runtime_error(
+        "Report audio format does not match supported WAV");
 
   const auto total = unsigned_field(report, "total_samples");
   if (total != input.damaged_pcm.samples.size())
@@ -119,38 +120,42 @@ void apply_report(RecoveryInput &input, const json::value &value) {
       throw std::runtime_error("Missing ranges must be sorted and disjoint");
     const auto end = start + length; // Validated before addition.
     if (start % 320 != 0 || (end != total && end % 320 != 0))
-      throw std::runtime_error("Missing range is not aligned to receiver frames");
+      throw std::runtime_error(
+          "Missing range is not aligned to receiver frames");
     missing_frames += (length + 319) / 320;
-    input.missing_ranges.push_back({static_cast<std::size_t>(start),
-                                    static_cast<std::size_t>(length)});
+    input.missing_ranges.push_back(
+        {static_cast<std::size_t>(start), static_cast<std::size_t>(length)});
     previous_end = end;
   }
   if (missing_frames != missing)
-    throw std::runtime_error("Missing ranges disagree with missing_packet_count");
+    throw std::runtime_error(
+        "Missing ranges disagree with missing_packet_count");
 }
 
 } // namespace
 
 RecoveryInput load_recovery_input(const std::filesystem::path &wav_path,
-                                 const std::filesystem::path &report_path) {
+                                  const std::filesystem::path &report_path) {
   RecoveryInput input;
   try {
     input.damaged_pcm = audio::read_wav(wav_path);
   } catch (const std::runtime_error &error) {
-    throw std::runtime_error("WAV '" + wav_path.string() + "': " + error.what());
+    throw std::runtime_error("WAV '" + wav_path.string() +
+                             "': " + error.what());
   }
 
   try {
     const auto report = read_report(report_path);
     apply_report(input, report);
   } catch (const std::runtime_error &error) {
-    throw std::runtime_error("Report '" + report_path.string() + "': " +
-                             error.what());
+    throw std::runtime_error("Report '" + report_path.string() +
+                             "': " + error.what());
   }
 
   input.known.assign(input.damaged_pcm.samples.size(), 1);
   for (const auto &range : input.missing_ranges)
-    std::fill_n(input.known.begin() + range.start, range.length, std::uint8_t{0});
+    std::fill_n(input.known.begin() + range.start, range.length,
+                std::uint8_t{0});
 
   input.samples.reserve(input.damaged_pcm.samples.size());
   for (const auto sample : input.damaged_pcm.samples)
