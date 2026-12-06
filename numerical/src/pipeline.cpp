@@ -4,12 +4,18 @@
 #include <boost/json.hpp>
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
-#include <fstream>
+#include <cstdlib>
+#include <ostream>
 #include <stdexcept>
+#include <streambuf>
+#include <system_error>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <unistd.h>
 
 namespace echorestore::numerical {
 namespace {
@@ -50,13 +56,8 @@ void check_options(const RecoveryFileOptions &options) {
     throw std::invalid_argument(
         "Recovery parameters must be positive and finite");
 
-  auto wav_temp = options.output;
-  wav_temp += ".tmp";
-  auto report_temp = options.output_report;
-  report_temp += ".tmp";
   const std::vector<std::filesystem::path> paths{
-      options.input,         options.report, options.output,
-      options.output_report, wav_temp,       report_temp};
+      options.input, options.report, options.output, options.output_report};
   std::vector<std::filesystem::path> resolved;
   for (const auto &path : paths) {
     if (path.empty())
@@ -68,7 +69,7 @@ void check_options(const RecoveryFileOptions &options) {
           (std::filesystem::exists(path) && std::filesystem::exists(paths[i]) &&
            std::filesystem::equivalent(path, paths[i])))
         throw std::invalid_argument(
-            "Inputs, outputs and temporary paths must be distinct");
+            "Inputs and outputs must be distinct");
     }
     resolved.push_back(canonical);
   }
@@ -105,23 +106,92 @@ json::array remaining_ranges(std::span<const std::uint8_t> available) {
   return ranges;
 }
 
+// Keep the exclusively created descriptor open throughout writing. Reopening
+// its pathname would introduce a symlink/replacement race.
+class TemporaryOutput : public std::streambuf {
+public:
+  explicit TemporaryOutput(const std::filesystem::path &destination) {
+    if (destination.has_parent_path())
+      std::filesystem::create_directories(destination.parent_path());
+    auto pattern = destination.string() + ".tmp.XXXXXX";
+    descriptor_ = ::mkstemp(pattern.data());
+    if (descriptor_ == -1)
+      throw std::system_error(errno, std::generic_category(),
+                              "Cannot create temporary output");
+    try {
+      path_ = pattern;
+    } catch (...) {
+      ::close(descriptor_);
+      ::unlink(pattern.c_str());
+      throw;
+    }
+  }
+
+  TemporaryOutput(const TemporaryOutput &) = delete;
+  TemporaryOutput &operator=(const TemporaryOutput &) = delete;
+
+  ~TemporaryOutput() override {
+    if (descriptor_ != -1)
+      ::close(descriptor_);
+    if (!path_.empty()) {
+      std::error_code ignored;
+      std::filesystem::remove(path_, ignored);
+    }
+  }
+
+  void finish() {
+    const auto descriptor = std::exchange(descriptor_, -1);
+    if (::close(descriptor) == -1)
+      throw std::system_error(errno, std::generic_category(),
+                              "Cannot close temporary output");
+  }
+
+  void commit(const std::filesystem::path &destination) {
+    std::filesystem::rename(path_, destination);
+    path_.clear();
+  }
+
+protected:
+  std::streamsize xsputn(const char *data, std::streamsize count) override {
+    std::streamsize written = 0;
+    while (written < count) {
+      const auto result = ::write(descriptor_, data + written,
+                                  static_cast<std::size_t>(count - written));
+      if (result < 0 && errno == EINTR)
+        continue;
+      if (result <= 0)
+        break;
+      written += result;
+    }
+    return written;
+  }
+
+  int_type overflow(int_type value) override {
+    if (traits_type::eq_int_type(value, traits_type::eof()))
+      return traits_type::not_eof(value);
+    const auto byte = traits_type::to_char_type(value);
+    return xsputn(&byte, 1) == 1 ? value : traits_type::eof();
+  }
+
+private:
+  int descriptor_ = -1;
+  std::filesystem::path path_;
+};
+
 void write_outputs(const RecoveryFileOptions &options,
                    const audio::Pcm16Audio &audio, const json::object &report) {
-  auto wav_temp = options.output;
-  wav_temp += ".tmp";
-  auto report_temp = options.output_report;
-  report_temp += ".tmp";
-  if (options.output_report.has_parent_path())
-    std::filesystem::create_directories(options.output_report.parent_path());
-  audio::write_wav(wav_temp, audio);
-  std::ofstream out(report_temp, std::ios::binary | std::ios::trunc);
-  out << json::serialize(report) << '\n';
-  out.close();
-  if (!out)
-    throw std::runtime_error("Cannot write recovery report: " +
-                             report_temp.string());
-  std::filesystem::rename(wav_temp, options.output);
-  std::filesystem::rename(report_temp, options.output_report);
+  TemporaryOutput wav_temp(options.output);
+  TemporaryOutput report_temp(options.output_report);
+  std::ostream wav_out(&wav_temp);
+  audio::write_wav(wav_out, audio);
+  std::ostream report_out(&report_temp);
+  report_out << json::serialize(report) << '\n';
+  if (!report_out)
+    throw std::runtime_error("Cannot write recovery report");
+  wav_temp.finish();
+  report_temp.finish();
+  wav_temp.commit(options.output);
+  report_temp.commit(options.output_report);
 }
 
 } // namespace

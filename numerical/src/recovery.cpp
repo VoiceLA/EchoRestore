@@ -13,21 +13,25 @@ bool finite(std::span<const double> samples) {
                      [](double value) { return std::isfinite(value); });
 }
 
-// Hypot avoids overflow/underflow from directly squaring double values.
-// Cast before subtraction so opposite large finite doubles remain usable.
+// Scale before subtraction and norm accumulation. This also works when
+// long double has the same exponent range as double.
 double relative_change(std::span<const double> previous,
                        std::span<const double> next, double delta) {
+  double scale = delta;
+  for (std::size_t i = 0; i < previous.size(); ++i)
+    scale = std::max({scale, std::abs(previous[i]), std::abs(next[i])});
+
   long double difference_norm = 0;
   long double previous_norm = 0;
   for (std::size_t i = 0; i < previous.size(); ++i) {
-    const auto old_value = static_cast<long double>(previous[i]);
-    difference_norm = std::hypot(difference_norm,
-                                 static_cast<long double>(next[i]) - old_value);
+    const auto old_value = static_cast<long double>(previous[i]) / scale;
+    const auto new_value = static_cast<long double>(next[i]) / scale;
+    difference_norm = std::hypot(difference_norm, new_value - old_value);
     previous_norm = std::hypot(previous_norm, old_value);
   }
   return static_cast<double>(
       difference_norm /
-      std::max(previous_norm, static_cast<long double>(delta)));
+      std::max(previous_norm, static_cast<long double>(delta) / scale));
 }
 
 void initialize_gaps(std::vector<double> &samples,

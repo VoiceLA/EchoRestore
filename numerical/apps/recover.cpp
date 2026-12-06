@@ -4,6 +4,8 @@
 #include "echorestore/numerical/hankel.hpp"
 #endif
 
+#include <algorithm>
+#include <array>
 #include <charconv>
 #include <iostream>
 #include <map>
@@ -26,13 +28,13 @@ constexpr std::string_view help =
 class Arguments {
 public:
   Arguments(int argc, char **argv) {
-    constexpr std::string_view allowed =
-        " --input  --report  --output  --output-report  --method "
-        " --context-samples  --max-window-samples  --rank  --hankel-rows "
-        " --max-iterations  --epsilon  --delta ";
+    constexpr std::array<std::string_view, 12> allowed{
+        "--input", "--report", "--output", "--output-report", "--method",
+        "--context-samples", "--max-window-samples", "--rank", "--hankel-rows",
+        "--max-iterations", "--epsilon", "--delta"};
     for (int i = 1; i < argc; ++i) {
       const std::string key = argv[i];
-      if (allowed.find(" " + key + " ") == std::string_view::npos ||
+      if (std::find(allowed.begin(), allowed.end(), key) == allowed.end() ||
           values_.contains(key))
         throw std::invalid_argument("Unknown or repeated option: " + key);
       if (++i == argc || std::string_view{argv[i]}.starts_with("--"))

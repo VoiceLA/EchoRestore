@@ -30,7 +30,8 @@ struct RecoverySummary {
 // Failed/skipped windows stay unavailable and are serialized as zero PCM.
 // iteration_limit approximations are accepted and explicitly reported.
 // SVD requires rank_step when the recording contains missing samples.
-// Inputs, outputs and their .tmp paths must be distinct. Each output is renamed
+// Inputs and outputs must be distinct. Unique temporary files are created
+// exclusively beside each output and cleaned up on exceptions. Each output is renamed
 // atomically, but the WAV/JSON pair is not a transaction. One writer per path.
 [[nodiscard]] RecoverySummary
 recover_file(const RecoveryFileOptions &options,
