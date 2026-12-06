@@ -21,3 +21,9 @@ option(ECHORESTORE_BUILD_NETWORK "Build the networking component" ON)
 if(ECHORESTORE_BUILD_NETWORK)
     add_subdirectory(network)
 endif()
+
+option(ECHORESTORE_BUILD_NUMERICAL "Build the numerical component" ON)
+
+if(ECHORESTORE_BUILD_NUMERICAL)
+    add_subdirectory(numerical)
+endif()
