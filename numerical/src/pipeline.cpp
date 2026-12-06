@@ -10,8 +10,8 @@
 #include <ostream>
 #include <stdexcept>
 #include <streambuf>
-#include <system_error>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -68,8 +68,7 @@ void check_options(const RecoveryFileOptions &options) {
       if (canonical == resolved[i] ||
           (std::filesystem::exists(path) && std::filesystem::exists(paths[i]) &&
            std::filesystem::equivalent(path, paths[i])))
-        throw std::invalid_argument(
-            "Inputs and outputs must be distinct");
+        throw std::invalid_argument("Inputs and outputs must be distinct");
     }
     resolved.push_back(canonical);
   }

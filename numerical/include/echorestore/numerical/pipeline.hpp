@@ -31,8 +31,9 @@ struct RecoverySummary {
 // iteration_limit approximations are accepted and explicitly reported.
 // SVD requires rank_step when the recording contains missing samples.
 // Inputs and outputs must be distinct. Unique temporary files are created
-// exclusively beside each output and cleaned up on exceptions. Each output is renamed
-// atomically, but the WAV/JSON pair is not a transaction. One writer per path.
+// exclusively beside each output and cleaned up on exceptions. Each output is
+// renamed atomically, but the WAV/JSON pair is not a transaction. One writer
+// per path.
 [[nodiscard]] RecoverySummary
 recover_file(const RecoveryFileOptions &options,
              const HankelRankStep &rank_step = {});
