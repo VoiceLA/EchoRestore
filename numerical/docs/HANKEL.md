@@ -45,8 +45,8 @@ auto result = echorestore::numerical::recover_window(
 
 ## Сборка
 
-Численный компонент использует Eigen 3.4 или новее и Boost.JSON 1.75 или новее.
-Eigen предоставляет готовый `JacobiSVD` с тонкими
+Численный компонент использует Boost.JSON 1.75 или новее. Для матричного шага
+требуется Eigen 3.4 или новее. Eigen предоставляет готовый `JacobiSVD` с тонкими
 матрицами `U` и `V` для обоих вариантов прямоугольной матрицы. Библиотека
 состоит из заголовков и добавляется как приватная зависимость `Eigen3::Eigen`
 цели `echorestore_numerical_module`. Публичный CMake alias для приложения —
@@ -58,10 +58,13 @@ Eigen предоставляет готовый `JacobiSVD` с тонкими
 `-DCMAKE_PREFIX_PATH`.
 
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DECHORESTORE_ENABLE_HANKEL_SVD=ON
 cmake --build build -j
 ```
 
+`ECHORESTORE_ENABLE_HANKEL_SVD` включена по умолчанию. Значение `OFF` оставляет
+итерационное ядро с подключаемой матричной операцией и линейный режим CLI
+без зависимости от Eigen.
 `-DECHORESTORE_BUILD_NUMERICAL=OFF` отключает численный компонент и поиск
 его зависимостей. `-DECHORESTORE_BUILD_NETWORK=OFF` позволяет собрать
 численный компонент вместе с WAV-библиотекой отдельно от сети.

@@ -193,15 +193,28 @@ void write_wav(const std::filesystem::path &path, const Pcm16Audio &audio) {
   if (audio.samples.size() > max_samples)
     fail("audio exceeds RIFF 32-bit size limit");
 
-  const auto data_bytes = static_cast<std::uint32_t>(audio.samples.size()) * 2U;
-
   if (path.has_parent_path())
     std::filesystem::create_directories(path.parent_path());
-
   std::ofstream output(path, std::ios::binary | std::ios::trunc);
-
   if (!output)
     fail("cannot open output: " + path.string());
+  write_wav(output, audio);
+  output.close();
+  if (!output)
+    fail("failed to finish output: " + path.string());
+}
+
+void write_wav(std::ostream &output, const Pcm16Audio &audio) {
+  if (audio.sample_rate != wav_sample_rate || audio.channels != wav_channels)
+    fail("unsupported output format; expected 16000 Hz, mono, signed PCM16");
+
+  constexpr auto max_samples =
+      (std::numeric_limits<std::uint32_t>::max() - 36U) / 2U;
+
+  if (audio.samples.size() > max_samples)
+    fail("audio exceeds RIFF 32-bit size limit");
+
+  const auto data_bytes = static_cast<std::uint32_t>(audio.samples.size()) * 2U;
 
   output.write("RIFF", 4);
   write_le(output, 36U + data_bytes, 4);
@@ -233,15 +246,13 @@ void write_wav(const std::filesystem::path &path, const Pcm16Audio &audio) {
                  static_cast<std::streamsize>(count * 2));
 
     if (!output)
-      fail("failed to write PCM data: " + path.string());
+      fail("failed to write PCM data");
 
     offset += count;
   }
 
-  output.close();
-
   if (!output)
-    fail("failed to finish output: " + path.string());
+    fail("failed to write output");
 }
 
 } // namespace echorestore::audio
