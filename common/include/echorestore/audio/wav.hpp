@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <iosfwd>
 #include <vector>
 
 namespace echorestore::audio {
@@ -27,6 +28,9 @@ struct Pcm16Audio {
 // Creates parent directories and overwrites the destination (not atomic).
 // Validates format and RIFF size limits before opening the destination.
 void write_wav(const std::filesystem::path &path, const Pcm16Audio &audio);
+
+// Writes to an already open stream; the caller owns flushing and closing.
+void write_wav(std::ostream &output, const Pcm16Audio &audio);
 
 } // namespace echorestore::audio
 
