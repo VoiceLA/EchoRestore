@@ -139,3 +139,7 @@ auto result = echorestore::numerical::recover_window(
 
 Вызывающий код проверяет границы `subspan`; владелец массивов должен жить всё
 время вычислений.
+
+Обработку целой записи выполняет `recover_file()` из
+`echorestore/numerical/pipeline.hpp`. Правила выбора окон, сохранения PCM
+и запуск CLI описаны в [USAGE.md](USAGE.md).
