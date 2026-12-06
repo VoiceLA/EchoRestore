@@ -7,11 +7,12 @@
 
 ## Сборка и запуск
 
-Нужны C++20, CMake 3.20+ и Boost.JSON 1.75+.
-Сетевая библиотека для запуска восстановления не нужна:
+Нужны C++20, CMake 3.20+ и Boost.JSON 1.75+. Для SVD требуется Eigen 3.4+.
+Восстановление можно собрать отдельно от сетевой библиотеки.
 
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DECHORESTORE_BUILD_NETWORK=OFF
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
+  -DECHORESTORE_BUILD_NETWORK=OFF -DECHORESTORE_ENABLE_HANKEL_SVD=ON
 cmake --build build -j
 
 ./build/echorestore_recover \
@@ -27,18 +28,11 @@ cmake --build build -j
 ядро](RECOVERY.md) с подключаемой операцией над матрицей Ханкеля.
 Выбранный метод всегда записывается в отчёт.
 
-Метод по умолчанию — `svd`. Его матричная реализация пока отсутствует.
-Вызов SVD для повреждённой записи без неё заканчивается ошибкой до записи
-выходных файлов. Автоматического перехода на линейную интерполяцию нет.
-При отсутствии пропусков любой метод сохраняет PCM без изменения.
-
-После добавления `numerical/src/hankel.cpp` и публичного `hankel.hpp` с функцией
-`hankel_rank_step()` CMake подключает их через опцию:
+Метод по умолчанию — `svd`. Опция `ECHORESTORE_ENABLE_HANKEL_SVD` включена
+по умолчанию и подключает `hankel_rank_step()` к CLI. При отсутствии пропусков
+любой метод сохраняет исходные PCM-отсчёты. [Матричный шаг](HANKEL.md).
 
 ```bash
-cmake -S . -B build -DECHORESTORE_ENABLE_HANKEL_SVD=ON
-cmake --build build -j
-
 ./build/echorestore_recover \
   --input output/damaged.wav \
   --report output/report.json \
@@ -47,8 +41,9 @@ cmake --build build -j
   --method svd --rank 8
 ```
 
-Зависимость выбранной реализации SVD должна быть подключена в том же условном
-блоке CMake. Включение опции до появления файлов даёт ошибку конфигурации.
+Для сборки линейного режима без Eigen задайте `-DECHORESTORE_ENABLE_HANKEL_SVD=OFF`
+и при запуске укажите `--method linear`. Если в этой сборке выбрать SVD для
+записи с пропусками, CLI завершится ошибкой до создания выходных файлов.
 
 ## Параметры CLI
 

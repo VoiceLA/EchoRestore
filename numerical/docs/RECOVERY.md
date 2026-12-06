@@ -19,9 +19,9 @@ RecoveryResult recover_window(
     const HankelRankStep& rank_step);
 ```
 
-В текущую поставку входит итерационное ядро; реализация матричной операции
-пока отсутствует. Для SVD-восстановления её необходимо подключить через
-`HankelRankStep`. Линейная интерполяция используется для начального приближения.
+Сборка с `ECHORESTORE_ENABLE_HANKEL_SVD=ON` предоставляет функцию
+`hankel_rank_step` для передачи через `HankelRankStep`. Линейная интерполяция
+используется для начального приближения. [Матричный шаг](HANKEL.md).
 
 ## Матричная операция
 
@@ -127,9 +127,9 @@ relative_change = ||candidate - x||₂ / max(||x||₂, delta)
 
 ## Использование
 
-Пример показывает загрузку записи и передачу локального окна в ядро.
-`hankel_rank_step` обозначает предоставленную приложением реализацию
-матричной операции; в библиотеке такой готовой функции пока нет.
+Пример показывает загрузку записи и передачу локального окна и матричной
+операции в ядро. Требуются заголовки `input.hpp`, `recovery.hpp` и `hankel.hpp`
+из `echorestore/numerical`.
 
 ```cpp
 auto input = echorestore::numerical::load_recovery_input(wav, report);
@@ -137,7 +137,7 @@ auto result = echorestore::numerical::recover_window(
     {std::span<const double>{input.samples}.subspan(start, length),
      std::span<const std::uint8_t>{input.known}.subspan(start, length)},
     options,
-    hankel_rank_step);
+    echorestore::numerical::hankel_rank_step);
 ```
 
 Вызывающий код проверяет границы `subspan`; владелец массивов должен жить всё
